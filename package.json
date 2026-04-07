@@ -1,0 +1,30 @@
+{
+  "name": "app",
+  "version": "1.0.0",
+  "description": "This project implements: - Zalo messaging integration using zca-js (v2) - REST API to send messages - Webhook to receive message notifications - API to fetch received messages - Simple dashboard UI for testing send/receive messages and group selection",
+  "main": "src/app.js",
+  "scripts": {
+    "start": "node src/app.js",
+    "test": "echo \"Error: no test specified\""
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Kiennh/zca2api.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/Kiennh/zca2api/issues"
+  },
+  "homepage": "https://github.com/Kiennh/zca2api#readme",
+  "dependencies": {
+    "body-parser": "^2.2.2",
+    "cors": "^2.8.6",
+    "express": "^5.2.1",
+    "swagger-jsdoc": "^6.2.8",
+    "swagger-ui-express": "^5.0.1",
+    "zca-js": "^2.1.2"
+  }
+}
