@@ -73,10 +73,13 @@ deploy_k8s:
     PATH_DIR: '/root/chart-support-ai-prod/chart-api/zca2api'
   before_script:
     - apk add --no-cache openssh-client
-    - chmod 600 "$SSH_KEY_K8S" || true
+    - mkdir -p ~/.ssh
+    - echo "$SSH_KEY_K8S" > ~/.ssh/id_rsa
+    - chmod 600 ~/.ssh/id_rsa
+
   script:
-    - ssh -i "$SSH_KEY_K8S" -o StrictHostKeyChecking=no $SSH_USER@$IP_VAN "cd $PATH_DIR && git pull origin main"
-    - ssh -i "$SSH_KEY_K8S" -o StrictHostKeyChecking=no $SSH_USER@$IP_VAN "cd $PATH_DIR && helm --kubeconfig=/kube-config/dev/config upgrade --install zalo-api . -n support-ai"
+    - ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no $SSH_USER@$IP_VAN "cd $PATH_DIR && git pull origin main"
+    - ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no $SSH_USER@$IP_VAN "cd $PATH_DIR && helm --kubeconfig=/kube-config/dev/config upgrade --install zalo-api . -n support-ai"
   when: manual
   only:
     - main
