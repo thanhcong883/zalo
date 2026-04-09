@@ -70,7 +70,7 @@ stages:
       -H "Content-Type: application/json" \
       -d "{
         \"chat_id\": \"$CHAT_ID\",
-        \"text\": \"✅ *${CI_PROJECT_NAME}* build succeed%0A*Branch:* ${CI_COMMIT_REF_NAME}%0A*Commit:* ${CI_COMMIT_MESSAGE}\",
+        \"text\": \"✅ *${CI_PROJECT_NAME}* build succeed\n*Branch:* ${CI_COMMIT_REF_NAME}\n*Commit:* ${CI_COMMIT_MESSAGE}\",
         \"parse_mode\": \"Markdown\" }"
 
 .notify_failure_template:
@@ -87,7 +87,7 @@ stages:
       -H "Content-Type: application/json" \
       -d "{
         \"chat_id\": \"$CHAT_ID\",
-        \"text\": \"❌ *${CI_PROJECT_NAME}* build failed%0A*Branch:* ${CI_COMMIT_REF_NAME}%0A*Commit:* ${CI_COMMIT_MESSAGE}\",
+        \"text\": \"❌ *${CI_PROJECT_NAME}* build failed\n*Branch:* ${CI_COMMIT_REF_NAME}\n*Commit:* ${CI_COMMIT_MESSAGE}\",
         \"parse_mode\": \"Markdown\" }"
 
 ############# Run Job ##############
