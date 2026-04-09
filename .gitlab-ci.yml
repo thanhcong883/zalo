@@ -3,12 +3,16 @@ include:
     ref: 'master'
     file: 'base/remove-img-old.yml'
 
+######### List Stages ############
 stages:
   - build
-  - deploy
+  - replace
   - notify_success
   - notify_failure
   - remove_image_old
+
+########## Template ##############
+
 .build_template:
   before_script:
     - docker login $CI_REGISTRY -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD
@@ -22,21 +26,11 @@ stages:
     - docker rmi $CI_REGISTRY_IMAGE:$CI_COMMIT_BRANCH.$CI_COMMIT_SHORT_SHA.zca2api
     - docker rmi $(docker images -f "dangling=true" -q) || true
 
-build_image_dev:
-  stage: build
-  extends: .build_template
-  only:
-    - main
-  tags:
-    - evg
-
-replace-tag-image-dev:
-  needs:
-    - build_image_dev
-  stage: build
+.replace_tag_template:
   variables:
-    VALUE_ZCA2API: chart-api/zca2api/values.yaml
+    VALUE_CHART: chart-api/zca2api/values.yaml
     TAG_PATH: .image.tag
+    TAG_IMAGE: "$CI_COMMIT_BRANCH.$CI_COMMIT_SHORT_SHA.zca2api"
   image: alpine:latest
   before_script:
     - apk update
@@ -51,42 +45,70 @@ replace-tag-image-dev:
     - git fetch
     - git checkout main
     - git reset --hard origin/main
-
   script:
     # Update YAML file
-    - yq -i "$TAG_PATH = \"$CI_COMMIT_BRANCH.$CI_COMMIT_SHORT_SHA.zca2api\"" $VALUE_ZCA2API
-    - git add $VALUE_ZCA2API
-    - git commit -m "CI Deploy $TAG_PATH to $CI_COMMIT_BRANCH.$CI_COMMIT_SHORT_SHA.zca2api"
+    - yq -i "$TAG_PATH = \"$TAG_IMAGE\"" $VALUE_CHART
+    - git add $VALUE_CHART
+    - git commit -m "CI Deploy $TAG_PATH to $TAG_IMAGE"
     - git push -o ci.skip origin HEAD:main
-
   only:
     - main
   tags:
     - evg
 
-deploy_k8s:
-  needs:
-    - replace-tag-image-dev
-  stage: deploy
-  image: alpine:latest
-  variables:
-    PATH_DIR: '/root/chart-support-ai-prod/chart-api/zca2api'
+.notify_success_template:
+  image: alpine
+  stage: notify_success
   before_script:
-    - apk add --no-cache openssh-client
-    - mkdir -p ~/.ssh
-    - echo "$SSH_KEY_K8S" > ~/.ssh/id_rsa
-    - chmod 600 ~/.ssh/id_rsa
-
+    - apk add --no-cache curl jq
+  variables:
+    CHAT_ID: "-4916051911"
+    TOKEN_BOT: "8249105997:AAGkbkMTPZlGrMJ5Sukg1aPtDgZu7bSbIjU"
   script:
-    - ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no $SSH_USER@$IP_VAN "cd $PATH_DIR && git pull origin main"
-    - ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no $SSH_USER@$IP_VAN "cd $PATH_DIR && helm --kubeconfig=/kube-config/dev/config upgrade --install zalo-api . -n support-ai"
-  when: manual
-  allow_failure: false
+    - |
+      curl -X POST "https://api.telegram.org/bot$TOKEN_BOT/sendMessage" \
+      -H "Content-Type: application/json" \
+      -d "{
+        \"chat_id\": \"$CHAT_ID\",
+        \"text\": \"✅ *${CI_PROJECT_NAME}* build succeed%0A*Branch:* ${CI_COMMIT_REF_NAME}%0A*Commit:* ${CI_COMMIT_MESSAGE}\",
+        \"parse_mode\": \"Markdown\" }"
+
+.notify_failure_template:
+  image: alpine
+  stage: notify_failure
+  before_script:
+    - apk add --no-cache curl jq
+  variables:
+    CHAT_ID: "-4916051911"
+    TOKEN_BOT: "8249105997:AAGkbkMTPZlGrMJ5Sukg1aPtDgZu7bSbIjU"
+  script:
+    - |
+      curl -X POST "https://api.telegram.org/bot$TOKEN_BOT/sendMessage" \
+      -H "Content-Type: application/json" \
+      -d "{
+        \"chat_id\": \"$CHAT_ID\",
+        \"text\": \"❌ *${CI_PROJECT_NAME}* build failed%0A*Branch:* ${CI_COMMIT_REF_NAME}%0A*Commit:* ${CI_COMMIT_MESSAGE}\",
+        \"parse_mode\": \"Markdown\" }"
+
+############# Run Job ##############
+
+build_image:
+  stage: build
+  extends: .build_template
   only:
     - main
   tags:
     - evg
 
+replace-tag-image-chart:
+  needs:
+    - build_image
+  stage: replace
+  extends: .replace_tag_template
+  only:
+    - main
+  tags:
+    - evg
 
 prune_img_old:
   stage: remove_image_old
@@ -103,37 +125,23 @@ prune_img_old:
     - k8s-dev
 
 notify_success:
-  image: alpine
   stage: notify_success
-  before_script:
-    - apk add --no-cache curl jq
-  variables:
-    CHAT_ID: "-4916051911"
-    TOKEN_BOT: "8249105997:AAGkbkMTPZlGrMJ5Sukg1aPtDgZu7bSbIjU"
-  script:
-    - |
-      curl -X POST -H "Content-Type: application/json" -d "{\"chat_id\": \"$CHAT_ID\", \"text\": \"✅ *${CI_PROJECT_NAME}* pipeline succeed on branch *${CI_COMMIT_REF_NAME}* of ${CI_COMMIT_MESSAGE}\"}" https://api.telegram.org/bot$TOKEN_BOT/sendMessage
+  extends: .notify_success_template
   when: on_success
   only:
     - main
   tags:
     - evg
 
-
 notify_failure:
-  image: alpine
   stage: notify_failure
-  before_script:
-    - apk add --no-cache curl jq
-  variables:
-    CHAT_ID: "-4916051911"
-    TOKEN_BOT: "8249105997:AAGkbkMTPZlGrMJ5Sukg1aPtDgZu7bSbIjU"
-  script:
-    - |
-      curl -X POST -H "Content-Type: application/json" -d "{\"chat_id\": \"$CHAT_ID\", \"text\": \" ❌ Project: *$CI_PROJECT_NAME* $JOB_NAME false on branch *${CI_COMMIT_REF_NAME}* of ${CI_COMMIT_MESSAGE} \"}" https://api.telegram.org/bot$TOKEN_BOT/sendMessage
+  extends: .notify_failure_template
   when: on_failure
   allow_failure: false
   only:
     - main
   tags:
     - evg
+
+
+
