@@ -51,10 +51,6 @@ stages:
     - git add $VALUE_CHART
     - git commit -m "CI Deploy $TAG_PATH to $TAG_IMAGE"
     - git push -o ci.skip origin HEAD:main
-  only:
-    - main
-  tags:
-    - evg
 
 .notify_success_template:
   image: alpine
