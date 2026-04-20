@@ -1,4 +1,56 @@
 module.exports = (accountId, zaloService, messageStore, configStore, onFailure) => {
+  // In-memory cache of thread titles (group names or the other party's display name)
+  // so we don't refetch from Zalo on every incoming message.
+  const threadTitleCache = {};
+
+  async function resolveTitle(threadId, isGroup, isSelf, msgData) {
+    if (!threadId) return null;
+    if (threadTitleCache[threadId]) return threadTitleCache[threadId];
+
+    try {
+      if (isGroup) {
+        // Prefer the on-disk cache (populated by getGroups()) before hitting the API.
+        if (typeof zaloService.getGroupInfoFromCache === 'function') {
+          const cached = zaloService.getGroupInfoFromCache(threadId);
+          if (cached && cached.name) {
+            threadTitleCache[threadId] = cached.name;
+            return cached.name;
+          }
+        }
+
+        const info = await zaloService.client.getGroupInfo(threadId);
+        const groupInfo = info && info.gridInfoMap && info.gridInfoMap[threadId];
+        if (groupInfo && groupInfo.name) {
+          threadTitleCache[threadId] = groupInfo.name;
+          return groupInfo.name;
+        }
+      } else {
+        // Private chat: title is the remote party's display name.
+        if (!isSelf && msgData && msgData.dName) {
+          threadTitleCache[threadId] = msgData.dName;
+          return msgData.dName;
+        }
+
+        const remoteUid = isSelf ? (msgData && msgData.idTo) : (msgData && msgData.uidFrom);
+        if (remoteUid) {
+          const info = await zaloService.client.getUserInfo(remoteUid);
+          const profile =
+            (info && info.changed_profiles && info.changed_profiles[remoteUid]) ||
+            (info && info.unchanged_profiles && info.unchanged_profiles[remoteUid]);
+          const name =
+            (profile && (profile.displayName || profile.zaloName || profile.userName)) || null;
+          if (name) {
+            threadTitleCache[threadId] = name;
+            return name;
+          }
+        }
+      }
+    } catch (e) {
+      console.error(`Failed to resolve title for threadId=${threadId} (isGroup=${isGroup}):`, e.message);
+    }
+    return null;
+  }
+
   if (zaloService.client && zaloService.client.listener) {
     zaloService.isListening = false;
 
@@ -33,20 +85,17 @@ module.exports = (accountId, zaloService, messageStore, configStore, onFailure) 
       if (webhookUrl) {
         try {
           const data = msg.data || {};
-          let groupName = null;
-          if (msg.type === 1) { // Group 
-            const cached = zaloService.getGroupInfoFromCache(msg.threadId);
-            if (cached) groupName = cached.name;
-          }
+          const isGroup = msg.type === 1;
+          const title = await resolveTitle(msg.threadId, isGroup, msg.isSelf, data);
 
           const formatted = {
             accountId: accountId,
+            title: title,
             from: data.dName || data.uidFrom || (msg.isSelf ? 'Me' : 'Unknown'),
             time: parseInt(data.ts || Date.now(), 10),
             text: typeof data.content === 'string' ? data.content : JSON.stringify(data.content || ''),
-            isGroup: msg.type === 1,
+            isGroup,
             threadId: msg.threadId,
-            title: groupName,
             isSelf: msg.isSelf,
             raw: msg
           };
