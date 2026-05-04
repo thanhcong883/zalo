@@ -530,6 +530,11 @@ async function start() {
    *                 type:
    *                   type: string
    *                   enum: [user, group]
+   *                 attachments:
+   *                   type: array
+   *                   items:
+   *                     type: string
+   *                   description: List of URLs or local paths to attach
    *     responses:
    *       200:
    *         description: Message sent

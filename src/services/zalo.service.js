@@ -8,11 +8,16 @@ class ZaloService {
     this.isListening = false;
   }
 
-  async sendMessage(text, threadId, type = "user") {
+  async sendMessage(text, threadId, type = "user", attachments = undefined) {
     if (!this.client) throw new Error("Zalo client not initialized");
     
     const threadType = type === "group" ? ThreadType.Group : ThreadType.User;
-    return await this.client.sendMessage(text, threadId, threadType);
+
+    if (attachments && Array.isArray(attachments) && attachments.length > 0) {
+      return await this.client.sendMessage({ msg: text || "", attachments: attachments }, threadId, threadType);
+    }
+
+    return await this.client.sendMessage(text || "", threadId, threadType);
   }
 
   async getGroups() {
