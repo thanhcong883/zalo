@@ -1,9 +1,9 @@
 module.exports = (zaloService, messageStore, configStore) => {
   return {
     sendMessage: async (req, res) => {
-      const { text, threadId, type } = req.body;
+      const { text, threadId, type, attachments } = req.body;
       try {
-        const result = await zaloService.sendMessage(text, threadId, type);
+        const result = await zaloService.sendMessage(text, threadId, type, attachments);
         res.json(result);
       } catch (error) {
         res.status(500).json({ error: error.message });

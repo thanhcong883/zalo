@@ -172,7 +172,8 @@ Request:
 {
   "text": "Hello",
   "threadId": "123",
-  "type": "group"
+  "type": "group",
+  "attachments": ["https://example.com/image.jpg"]
 }
 ```
 
