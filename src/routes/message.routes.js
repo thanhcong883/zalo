@@ -6,6 +6,8 @@ const express = require('express');
  *     Message:
  *       type: object
  *       properties:
+ *         msgId:
+ *           type: string
  *         from:
  *           type: string
  *         time:

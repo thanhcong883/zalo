@@ -1,9 +1,28 @@
 module.exports = (zaloService, messageStore, configStore) => {
   return {
     sendMessage: async (req, res) => {
-      const { text, threadId, type, attachments } = req.body;
+      const { text, threadId, type, attachments, quoteMsgId } = req.body;
       try {
-        const result = await zaloService.sendMessage(text, threadId, type, attachments);
+        let quote = undefined;
+        if (quoteMsgId) {
+          const rawMessages = messageStore.getAll();
+          const targetMsg = rawMessages.find(m => m.data && m.data.msgId === quoteMsgId);
+          if (!targetMsg) {
+            return res.status(404).json({ error: 'Quote message not found' });
+          }
+          const msgData = targetMsg.data;
+          quote = {
+            content: msgData.content,
+            msgType: msgData.msgType,
+            propertyExt: msgData.propertyExt,
+            uidFrom: msgData.uidFrom,
+            msgId: msgData.msgId,
+            cliMsgId: msgData.cliMsgId,
+            ts: msgData.ts,
+            ttl: msgData.ttl
+          };
+        }
+        const result = await zaloService.sendMessage(text, threadId, type, attachments, quote);
         res.json(result);
       } catch (error) {
         res.status(500).json({ error: error.message });
@@ -24,6 +43,7 @@ module.exports = (zaloService, messageStore, configStore) => {
       const formatted = rawMessages.map(msg => {
         const data = msg.data || {};
         return {
+          msgId: data.msgId,
           from: data.dName || data.uidFrom || (msg.isSelf ? 'Me' : 'Unknown'),
           time: parseInt(data.ts || Date.now(), 10),
           text: typeof data.content === 'string' ? data.content : JSON.stringify(data.content || ''),
