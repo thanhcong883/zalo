@@ -530,6 +530,8 @@ async function start() {
    *                 type:
    *                   type: string
    *                   enum: [user, group]
+   *                 quoteMsgId:
+   *                   type: string
    *                 attachments:
    *                   type: array
    *                   items:
